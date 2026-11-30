@@ -25,6 +25,36 @@ export function useWorkAutosave<T>(
   const storageKey = "chatsladai-work-v1:" + module;
 
   useEffect(() => { restoreRef.current = restore; }, [restore]);
+  const latestSerialized = useRef(serialized);
+  useEffect(() => { latestSerialized.current = serialized; }, [serialized]);
+
+  // If the user signs in after opening a workspace, push its current local
+  // snapshot to the account instead of leaving it stranded on this device.
+  useEffect(() => {
+    const client = getSupabaseBrowserClient();
+    if (!client) return;
+    const { data } = client.auth.onAuthStateChange((event, session) => {
+      if (event !== "SIGNED_IN" || !session?.user) return;
+      window.setTimeout(async () => {
+        try {
+          const snapshot: Snapshot<T> = {
+            payload: JSON.parse(latestSerialized.current) as T,
+            updatedAt: new Date().toISOString(),
+          };
+          const { error } = await client.from("work_items").upsert({
+            user_id: session.user.id, module, payload: snapshot.payload, updated_at: snapshot.updatedAt,
+          }, { onConflict: "user_id,module" });
+          if (error) throw error;
+          try { localStorage.setItem(storageKey, JSON.stringify(snapshot)); } catch { /* Cloud copy is already saved. */ }
+          setStatus("Pracovní prostor byl po přihlášení uložen do cloudu.");
+        } catch {
+          setStatus("Po přihlášení se cloudová synchronizace nezdařila; místní záloha zůstává.");
+        }
+      }, 0);
+    });
+    return () => data.subscription.unsubscribe();
+  }, [module, storageKey]);
+
 
   useEffect(() => {
     if (!enabled) { setHydrated(true); return; }

@@ -289,7 +289,28 @@ export default function Home() {
       audioElement.muted = true;
       void audioElement.play().catch(() => undefined);
 
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
+        });
+      } catch (microphoneError) {
+        const name = microphoneError instanceof DOMException ? microphoneError.name : "";
+        if (name === "NotAllowedError" || name === "PermissionDeniedError" || name === "SecurityError") {
+          throw new Error("Chrome/iOS zablokoval mikrofon. ChatSLADAI nemůže oprávnění obejít. Zkontroluj, že stránka běží na HTTPS a Chrome má povolený mikrofon v nastavení iPhonu; potom stránku znovu načti.");
+        }
+        if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+          throw new Error("Nenašel se dostupný mikrofon. Zkontroluj, zda ho právě nepoužívá jiná aplikace.");
+        }
+        if (name === "NotReadableError" || name === "TrackStartError") {
+          throw new Error("Mikrofon je obsazený nebo ho iOS nemůže spustit. Ukonči jiné aplikace používající mikrofon a zkus to znovu.");
+        }
+        throw new Error("Mikrofon se nepodařilo spustit" + (name ? " (" + name + ")." : ". Zkontroluj oprávnění Chrome a zkus to znovu."));
+      }
       liveStreamRef.current = stream;
       const recentContext = messages.slice(-16).map(m => (m.role === "user" ? "Uživatel: " : "ChatSLADAI: ") + m.content).join("\n").slice(-12000);
       const tokenResponse = await fetch("/api/audio/realtime-session", {
@@ -357,7 +378,20 @@ export default function Home() {
     if (isRecording) { recorderRef.current?.stop(); return; }
     try {
       if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") throw new Error("Tento prohlížeč nepodporuje hlasový vstup. Zkus aktuální Safari nebo Chrome a povol mikrofon.");
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        });
+      } catch (microphoneError) {
+        const name = microphoneError instanceof DOMException ? microphoneError.name : "";
+        if (name === "NotAllowedError" || name === "PermissionDeniedError" || name === "SecurityError") {
+          throw new Error("Chrome nemá povolený mikrofon pro ChatSLADAI. Povol mikrofon v nastavení iPhonu pro Chrome a znovu načti stránku.");
+        }
+        if (name === "NotFoundError" || name === "DevicesNotFoundError") throw new Error("V zařízení nebyl nalezen mikrofon.");
+        if (name === "NotReadableError" || name === "TrackStartError") throw new Error("Mikrofon právě používá jiná aplikace nebo ho iOS nemůže otevřít.");
+        throw new Error("Mikrofon nelze spustit" + (name ? " (" + name + ")." : "."));
+      }
       const mimeType = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm"].find(type => MediaRecorder.isTypeSupported(type));
       const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
       const chunks: BlobPart[] = [];

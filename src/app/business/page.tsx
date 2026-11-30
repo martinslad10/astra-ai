@@ -4,6 +4,7 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Plus, RefreshCw, BriefcaseBusiness, Wallet, ListChecks, ShieldCheck, Pause, Play, Check, X, CircleAlert } from "lucide-react";
 import { getSupabaseBrowserClient } from "../../lib/supabase-browser";
+import { useWorkAutosave } from "../../lib/use-work-autosave";
 
 type Workspace = { id: string; name: string; business_type: string; description: string; status: string; monthly_budget: number; autonomy_level: string; created_at: string };
 type Approval = { id: string; workspace_id: string; title: string; action_type: string; risk_level: string; requested_at: string; status: string; payload?: { draft?: string; company_name?: string } };
@@ -43,6 +44,24 @@ export default function BusinessPage() {
   const [notice,setNotice] = useState("");
   const [error,setError] = useState("");
   const [saving,setSaving] = useState(false);
+  useWorkAutosave("business", {
+    name, kind, description, budget, region, deliveryGoal, financeType,
+    financeDescription, financeAmount, financeCategory, financeDate, artifactType,
+  }, snapshot => {
+    const saved = snapshot as Record<string, unknown>;
+    if (typeof saved.name === "string") setName(saved.name);
+    if (typeof saved.kind === "string") setKind(saved.kind);
+    if (typeof saved.description === "string") setDescription(saved.description);
+    if (typeof saved.budget === "string") setBudget(saved.budget);
+    if (typeof saved.region === "string") setRegion(saved.region);
+    if (typeof saved.deliveryGoal === "string") setDeliveryGoal(saved.deliveryGoal);
+    if (typeof saved.financeType === "string") setFinanceType(saved.financeType);
+    if (typeof saved.financeDescription === "string") setFinanceDescription(saved.financeDescription);
+    if (typeof saved.financeAmount === "string") setFinanceAmount(saved.financeAmount);
+    if (typeof saved.financeCategory === "string") setFinanceCategory(saved.financeCategory);
+    if (typeof saved.financeDate === "string") setFinanceDate(saved.financeDate);
+    if (typeof saved.artifactType === "string") setArtifactType(saved.artifactType);
+  });
   const selectedFinance = finance.filter(item=>!selectedWorkspace || item.workspace_id===selectedWorkspace);
   const totalIncome = selectedFinance.filter(item=>item.entry_type==="income").reduce((sum,item)=>sum+Number(item.amount),0);
   const totalExpense = selectedFinance.filter(item=>item.entry_type==="expense").reduce((sum,item)=>sum+Number(item.amount),0);

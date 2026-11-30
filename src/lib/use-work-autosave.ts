@@ -20,6 +20,7 @@ export function useWorkAutosave<T>(
   const [hydrated, setHydrated] = useState(false);
   const [status, setStatus] = useState("Načítám pracovní prostor…");
   const restoreRef = useRef(restore);
+  const skipFirstSave = useRef(true);
   const serialized = JSON.stringify(value);
   const storageKey = "chatsladai-work-v1:" + module;
 
@@ -63,6 +64,7 @@ export function useWorkAutosave<T>(
 
   useEffect(() => {
     if (!enabled || !hydrated) return;
+    if (skipFirstSave.current) { skipFirstSave.current = false; return; }
     const snapshot: Snapshot<T> = { payload: JSON.parse(serialized) as T, updatedAt: new Date().toISOString() };
     try { localStorage.setItem(storageKey, JSON.stringify(snapshot)); } catch { /* Browser quota/private mode. */ }
     const oldTimer = timers.get(module);

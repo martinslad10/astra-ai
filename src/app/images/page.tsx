@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { useWorkAutosave } from "../../lib/use-work-autosave";
+import { getPrivateWorkFileUrl, savePrivateWorkFile } from "../../lib/work-files";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowLeft, Download, Image as ImageIcon, LoaderCircle, Sparkles } from "lucide-react";
@@ -9,6 +10,7 @@ import { ArrowLeft, Download, Image as ImageIcon, LoaderCircle, Sparkles } from 
 export default function ImagesPage() {
   const [prompt, setPrompt] = useState("");
   const [image, setImage] = useState("");
+  const [imagePath, setImagePath] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   useWorkAutosave("images", { prompt }, snapshot => {
@@ -19,7 +21,7 @@ export default function ImagesPage() {
   async function generate(event: FormEvent) {
     event.preventDefault();
     if (!prompt.trim() || busy) return;
-    setBusy(true); setError(""); setImage("");
+    setBusy(true); setError(""); setImage(""); setImagePath("");
     try {
       const response = await fetch("/api/images", {
         method: "POST",
@@ -28,7 +30,7 @@ export default function ImagesPage() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Generování se nezdařilo.");
-      setImage(data.image);
+      const binary = atob(String(data.image).split(",")[1] || "");\n      const bytes = new Uint8Array(binary.length);\n      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);\n      const path = await savePrivateWorkFile(new Blob([bytes], { type: "image/png" }), "generated-image.png");\n      const url = await getPrivateWorkFileUrl(path);\n      setImagePath(path);\n      setImage(url);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Obrázek se nepodařilo vytvořit.");
     } finally { setBusy(false); }

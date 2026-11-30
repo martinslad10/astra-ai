@@ -1,6 +1,7 @@
 'use client';
 
 import { ChangeEvent, FormEvent, useRef, useState } from "react";
+import { useWorkAutosave } from "../../lib/use-work-autosave";
 import Link from "next/link";
 import { ArrowLeft, Code2, Copy, Download, FileCode2, LoaderCircle, Sparkles, Trash2, Upload } from "lucide-react";
 
@@ -19,6 +20,14 @@ export default function CodePage() {
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  useWorkAutosave("code", { task, language, context, sourceFiles, result }, snapshot => {
+    const saved = snapshot as { task?: string; language?: string; context?: string; sourceFiles?: SourceFile[]; result?: string };
+    if (typeof saved.task === "string") setTask(saved.task);
+    if (typeof saved.language === "string") setLanguage(saved.language);
+    if (typeof saved.context === "string") setContext(saved.context);
+    if (Array.isArray(saved.sourceFiles)) setSourceFiles(saved.sourceFiles.slice(0, 8));
+    if (typeof saved.result === "string") setResult(saved.result);
+  });
 
   async function addSourceFiles(event: ChangeEvent<HTMLInputElement>) {
     const selected = Array.from(event.target.files ?? []);

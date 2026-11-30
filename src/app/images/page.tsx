@@ -1,6 +1,7 @@
 'use client';
 
 import { FormEvent, useState } from "react";
+import { useWorkAutosave } from "../../lib/use-work-autosave";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowLeft, Download, Image as ImageIcon, LoaderCircle, Sparkles } from "lucide-react";
@@ -10,6 +11,10 @@ export default function ImagesPage() {
   const [image, setImage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  useWorkAutosave("images", { prompt }, snapshot => {
+    const saved = snapshot as { prompt?: string };
+    if (typeof saved.prompt === "string") setPrompt(saved.prompt);
+  });
 
   async function generate(event: FormEvent) {
     event.preventDefault();

@@ -2,10 +2,11 @@
 
 import { ChangeEvent, FormEvent, useRef, useState } from "react";
 import { useWorkAutosave } from "../../lib/use-work-autosave";
+import { savePrivateWorkFile } from "../../lib/work-files";
 import Link from "next/link";
 import { ArrowLeft, Code2, Copy, Download, FileCode2, LoaderCircle, Sparkles, Trash2, Upload } from "lucide-react";
 
-type SourceFile = { name: string; content: string };
+type SourceFile = { name: string; content: string; storagePath?: string };
 
 const ALLOWED_SOURCE = /\.(ts|tsx|js|jsx|mjs|cjs|py|json|css|scss|html|md|mdx|sql|yml|yaml|toml|sh|txt)$/i;
 const MAX_SOURCE_TOTAL = 20_000;
@@ -48,7 +49,9 @@ export default function CodePage() {
           throw new Error("Celkový limit nahraného kontextu projektu je 20 000 znaků.");
         }
         size += content.length;
-        accepted.push({ name: file.name, content });
+        let storagePath: string | undefined;
+        try { storagePath = await savePrivateWorkFile(file, file.name); } catch { /* The autosaved project snapshot still preserves its text. */ }
+        accepted.push({ name: file.name, content, ...(storagePath ? { storagePath } : {}) });
       }
       setSourceFiles(current => [...current, ...accepted].slice(0, 8));
       setError("");

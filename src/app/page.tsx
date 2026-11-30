@@ -5,6 +5,7 @@ import MarkdownMessage from "../components/MarkdownMessage";
 import { useRouter } from "next/navigation";
 import { getSupabaseBrowserClient } from "../lib/supabase-browser";
 import { useWorkAutosave } from "../lib/use-work-autosave";
+import { getPrivateWorkFileUrl, savePrivateWorkDataUrl } from "../lib/work-files";
 import { Activity, ArrowUp, BrainCircuit, BriefcaseBusiness, Check, ChevronDown, Code2, FileText, Image as ImageIcon, Menu, Megaphone, Paperclip, Plus, Sparkles, WandSparkles, UserRound, X, FlaskConical, Mic, Volume2, Square, Link2 } from "lucide-react";
 
 type Message = { role: "user" | "assistant"; content: string; image?: string };
@@ -92,14 +93,21 @@ export default function Home() {
         const conversation = rows?.[0];
         if (!conversation || !active) return;
         const { data: cloudMessages, error: messageError } = await client
-          .from("messages").select("role,content").eq("conversation_id", conversation.id)
+          .from("messages").select("role,content,image_path").eq("conversation_id", conversation.id)
           .eq("user_id", user.id).order("created_at", { ascending: true }).limit(100);
         if (messageError) throw messageError;
         if (active && cloudMessages?.length) {
           setCloudConversationId(conversation.id);
-          setMessages(cloudMessages.filter((m): m is Message =>
-            (m.role === "user" || m.role === "assistant") && typeof m.content === "string"
-          ));
+          const restoredMessages: Message[] = [];
+          for (const row of cloudMessages) {
+            if ((row.role !== "user" && row.role !== "assistant") || typeof row.content !== "string") continue;
+            let image: string | undefined;
+            if (typeof row.image_path === "string" && row.image_path) {
+              try { image = await getPrivateWorkFileUrl(row.image_path); } catch { /* Keep text even if an old attachment is unavailable. */ }
+            }
+            restoredMessages.push({ role: row.role, content: row.content, ...(image ? { image } : {}) });
+          }
+          setMessages(restoredMessages);
           setCloudSyncNotice("Historie obnovena z cloudu.");
         }
       } catch (historyLoadError) {
@@ -170,9 +178,17 @@ export default function Home() {
               conversationId = created.id;
               setCloudConversationId(conversationId);
             }
+            let userImagePath: string | null = null;
+            let assistantImagePath: string | null = null;
+            if (next[next.length - 1]?.image) {
+              userImagePath = await savePrivateWorkDataUrl(next[next.length - 1].image!, "chat-attachment.png");
+            }
+            if (typeof data.image === "string" && data.image.startsWith("data:image/")) {
+              assistantImagePath = await savePrivateWorkDataUrl(data.image, "chat-generated-image.png");
+            }
             const { error: saveError } = await client.from("messages").insert([
-              { conversation_id: conversationId, user_id: user.id, role: "user", content },
-              { conversation_id: conversationId, user_id: user.id, role: "assistant", content: data.reply },
+              { conversation_id: conversationId, user_id: user.id, role: "user", content, image_path: userImagePath },
+              { conversation_id: conversationId, user_id: user.id, role: "assistant", content: data.reply, image_path: assistantImagePath },
             ]);
             if (saveError) throw saveError;
             await client.from("conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId).eq("user_id", user.id);

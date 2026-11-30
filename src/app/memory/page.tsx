@@ -44,6 +44,74 @@ export default function MemoryPage() {
     }
   }, [notes, ready]);
 
+  // After sign-in, automatically merge this device's saved notes with the
+  // account's cloud memory so notes are available on other devices too.
+  useEffect(() => {
+    if (!ready) return;
+    let active = true;
+    async function restoreCloudMemory() {
+      const client = getSupabaseBrowserClient();
+      if (!client) return;
+      try {
+        const { data: sessionData, error: sessionError } = await client.auth.getSession();
+        if (sessionError) throw sessionError;
+        const user = sessionData.session?.user;
+        if (!user) return;
+
+        const { data: remoteRows, error: readError } = await client
+          .from("memory_notes")
+          .select("id,title,content,updated_at")
+          .eq("user_id", user.id)
+          .order("updated_at", { ascending: false });
+        if (readError) throw readError;
+
+        let localNotes: MemoryNote[] = [];
+        try {
+          const raw = window.localStorage.getItem(STORAGE_KEY);
+          const parsed: unknown = raw ? JSON.parse(raw) : [];
+          if (Array.isArray(parsed)) localNotes = parsed.filter((n): n is MemoryNote =>
+            n !== null && typeof n === "object" && "id" in n && "title" in n &&
+            "content" in n && "updatedAt" in n &&
+            typeof (n as MemoryNote).id === "string" &&
+            typeof (n as MemoryNote).title === "string" &&
+            typeof (n as MemoryNote).content === "string" &&
+            typeof (n as MemoryNote).updatedAt === "string"
+          );
+        } catch { /* Keep cloud memory available if local data is malformed. */ }
+
+        const merged = new Map<string, MemoryNote>();
+        for (const row of (remoteRows ?? []) as CloudMemoryRow[]) {
+          merged.set(row.id, { id: row.id, title: row.title, content: row.content, updatedAt: row.updated_at });
+        }
+        for (const note of localNotes) {
+          const remote = merged.get(note.id);
+          if (!remote || note.updatedAt > remote.updatedAt) merged.set(note.id, note);
+        }
+        const mergedNotes = [...merged.values()]
+          .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+          .slice(0, 100);
+
+        if (mergedNotes.length) {
+          const payload = mergedNotes.map(note => ({
+            id: note.id, user_id: user.id, title: note.title,
+            content: note.content, updated_at: note.updatedAt,
+          }));
+          const { error: writeError } = await client.from("memory_notes").upsert(payload, { onConflict: "id" });
+          if (writeError) throw writeError;
+        }
+        if (!active) return;
+        setNotes(mergedNotes);
+        setNotice("Paměť účtu je načtená a synchronizovaná s tímto zařízením.");
+      } catch (error) {
+        if (!active) return;
+        const detail = error instanceof Error ? error.message : "Neznámá chyba.";
+        setNotice("Cloudovou paměť se nepodařilo načíst. Lokální poznámky zůstávají zachované. " + detail);
+      }
+    }
+    void restoreCloudMemory();
+    return () => { active = false; };
+  }, [ready]);
+
   function addNote(event: FormEvent) {
     event.preventDefault();
     const cleanTitle = title.trim();

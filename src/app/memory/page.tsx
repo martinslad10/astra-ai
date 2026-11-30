@@ -44,6 +44,33 @@ export default function MemoryPage() {
     }
   }, [notes, ready]);
 
+  // Keep every note change synchronized after a short debounce. Deletions are
+  // synchronized by removeNote() so an absent local note is never resurrected.
+  useEffect(() => {
+    if (!ready || notes.length === 0) return;
+    const timer = window.setTimeout(async () => {
+      const client = getSupabaseBrowserClient();
+      if (!client) return;
+      try {
+        const { data: sessionData, error: sessionError } = await client.auth.getSession();
+        if (sessionError) throw sessionError;
+        const user = sessionData.session?.user;
+        if (!user) return;
+        const payload = notes.map(note => ({
+          id: note.id, user_id: user.id, title: note.title,
+          content: note.content, updated_at: note.updatedAt,
+        }));
+        const { error } = await client.from("memory_notes").upsert(payload, { onConflict: "id" });
+        if (error) throw error;
+        setNotice("Změny paměti byly automaticky uloženy do cloudu.");
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : "Neznámá chyba.";
+        setNotice("Poznámky jsou uložené lokálně, ale cloudová synchronizace selhala: " + detail);
+      }
+    }, 700);
+    return () => window.clearTimeout(timer);
+  }, [notes, ready]);
+
   // After sign-in, automatically merge this device's saved notes with the
   // account's cloud memory so notes are available on other devices too.
   useEffect(() => {

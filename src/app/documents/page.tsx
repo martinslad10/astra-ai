@@ -2,6 +2,7 @@
 
 import { ChangeEvent, FormEvent, useRef, useState } from "react";
 import { useWorkAutosave } from "../../lib/use-work-autosave";
+import { getPrivateWorkFileUrl, savePrivateWorkFile } from "../../lib/work-files";
 import Link from "next/link";
 import { ArrowLeft, Download, FileText, LoaderCircle, Sparkles, Upload } from "lucide-react";
 
@@ -14,13 +15,18 @@ export default function DocumentsPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [downloadUrl, setDownloadUrl] = useState("");
+  const [outputPath, setOutputPath] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
-  useWorkAutosave("documents", { mode, instructions, title, result }, snapshot => {
-    const saved = snapshot as { mode?: "create" | "edit"; instructions?: string; title?: string; result?: string };
+  useWorkAutosave("documents", { mode, instructions, title, result, outputPath }, snapshot => {
+    const saved = snapshot as { mode?: "create" | "edit"; instructions?: string; title?: string; result?: string; outputPath?: string };
     if (saved.mode) setMode(saved.mode);
     if (typeof saved.instructions === "string") setInstructions(saved.instructions);
     if (typeof saved.title === "string") setTitle(saved.title);
     if (typeof saved.result === "string") setResult(saved.result);
+    if (typeof saved.outputPath === "string") {
+      setOutputPath(saved.outputPath);
+      void getPrivateWorkFileUrl(saved.outputPath).then(setDownloadUrl).catch(() => undefined);
+    }
   });
 
   function chooseFile(event: ChangeEvent<HTMLInputElement>) {
@@ -35,7 +41,7 @@ export default function DocumentsPage() {
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy || !instructions.trim() || (mode === "edit" && !file)) return;
-    setBusy(true); setError(""); setResult(""); setDownloadUrl("");
+    setBusy(true); setError(""); setResult(""); setDownloadUrl(""); setOutputPath("");
     try {
       let fileBase64 = "";
       if (mode === "edit" && file) {
@@ -55,7 +61,10 @@ export default function DocumentsPage() {
       const binary = atob(data.docxBase64);
       const bytes = new Uint8Array(binary.length);
       for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-      const url = URL.createObjectURL(new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }));
+      const docBlob = new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
+      const path = await savePrivateWorkFile(docBlob, (title.trim() || "dokument") + ".docx");
+      const url = await getPrivateWorkFileUrl(path);
+      setOutputPath(path);
       setDownloadUrl(url);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Dokument se nepodařilo připravit.");

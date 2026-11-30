@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import MarkdownMessage from "../components/MarkdownMessage";
 import { useRouter } from "next/navigation";
 import { getSupabaseBrowserClient } from "../lib/supabase-browser";
+import { useWorkAutosave } from "../lib/use-work-autosave";
 import { Activity, ArrowUp, BrainCircuit, BriefcaseBusiness, Check, ChevronDown, Code2, FileText, Image as ImageIcon, Menu, Megaphone, Paperclip, Plus, Sparkles, WandSparkles, UserRound, X, FlaskConical, Mic, Volume2, Square, Link2 } from "lucide-react";
 
 type Message = { role: "user" | "assistant"; content: string; image?: string };
@@ -29,6 +30,13 @@ export default function Home() {
   const [cloudMemoryNotes, setCloudMemoryNotes] = useState<{ title: string; content: string }[]>([]);
   const [hydrated, setHydrated] = useState(false);
   const [draft, setDraft] = useState("");
+  useWorkAutosave("chat", { messages, draft, model, deepMode }, snapshot => {
+    const saved = snapshot as { messages?: Message[]; draft?: string; model?: string; deepMode?: boolean };
+    if (Array.isArray(saved.messages)) setMessages(saved.messages.slice(-100));
+    if (typeof saved.draft === "string") setDraft(saved.draft);
+    if (typeof saved.model === "string") setModel(saved.model);
+    if (typeof saved.deepMode === "boolean") setDeepMode(saved.deepMode);
+  }, hydrated);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);

@@ -1,6 +1,7 @@
 'use client';
 
 import { FormEvent, useState } from "react";
+import { useWorkAutosave } from "../../lib/use-work-autosave";
 import Link from "next/link";
 import { ArrowLeft, Megaphone, Sparkles, LoaderCircle, Copy } from "lucide-react";
 
@@ -12,6 +13,14 @@ export default function MarketingPage() {
   const [result, setResult] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  useWorkAutosave("marketing", { business, audience, platform, goal, result }, snapshot => {
+    const saved = snapshot as { business?: string; audience?: string; platform?: string; goal?: string; result?: string };
+    if (typeof saved.business === "string") setBusiness(saved.business);
+    if (typeof saved.audience === "string") setAudience(saved.audience);
+    if (typeof saved.platform === "string") setPlatform(saved.platform);
+    if (typeof saved.goal === "string") setGoal(saved.goal);
+    if (typeof saved.result === "string") setResult(saved.result);
+  });
 
   async function generate(event: FormEvent) {
     event.preventDefault();

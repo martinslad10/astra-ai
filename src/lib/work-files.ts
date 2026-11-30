@@ -26,3 +26,12 @@ export async function getPrivateWorkFileUrl(path: string): Promise<string> {
   if (error || !data?.signedUrl) throw error || new Error("Soubor se nepodařilo otevřít.");
   return data.signedUrl;
 }
+
+export async function savePrivateWorkDataUrl(dataUrl: string, fileName: string): Promise<string> {
+  const match = dataUrl.match(/^data:([^;,]+);base64,(.+)$/);
+  if (!match) throw new Error("Příloha nemá platný obrazový formát.");
+  const binary = atob(match[2]);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return savePrivateWorkFile(new Blob([bytes], { type: match[1] }), fileName);
+}

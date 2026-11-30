@@ -47,6 +47,7 @@ export default function BusinessPage() {
   useWorkAutosave("business", {
     name, kind, description, budget, region, deliveryGoal, financeType,
     financeDescription, financeAmount, financeCategory, financeDate, artifactType,
+    selectedWorkspace, agentMessage, showForm,
   }, snapshot => {
     const saved = snapshot as Record<string, unknown>;
     if (typeof saved.name === "string") setName(saved.name);
@@ -61,6 +62,9 @@ export default function BusinessPage() {
     if (typeof saved.financeCategory === "string") setFinanceCategory(saved.financeCategory);
     if (typeof saved.financeDate === "string") setFinanceDate(saved.financeDate);
     if (typeof saved.artifactType === "string") setArtifactType(saved.artifactType);
+    if (typeof saved.selectedWorkspace === "string") setSelectedWorkspace(saved.selectedWorkspace);
+    if (typeof saved.agentMessage === "string") setAgentMessage(saved.agentMessage);
+    if (typeof saved.showForm === "boolean") setShowForm(saved.showForm);
   });
   const selectedFinance = finance.filter(item=>!selectedWorkspace || item.workspace_id===selectedWorkspace);
   const totalIncome = selectedFinance.filter(item=>item.entry_type==="income").reduce((sum,item)=>sum+Number(item.amount),0);

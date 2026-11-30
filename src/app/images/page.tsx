@@ -13,9 +13,13 @@ export default function ImagesPage() {
   const [imagePath, setImagePath] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  useWorkAutosave("images", { prompt }, snapshot => {
-    const saved = snapshot as { prompt?: string };
+  useWorkAutosave("images", { prompt, imagePath }, snapshot => {
+    const saved = snapshot as { prompt?: string; imagePath?: string };
     if (typeof saved.prompt === "string") setPrompt(saved.prompt);
+    if (typeof saved.imagePath === "string") {
+      setImagePath(saved.imagePath);
+      void getPrivateWorkFileUrl(saved.imagePath).then(setImage).catch(() => undefined);
+    }
   });
 
   async function generate(event: FormEvent) {
@@ -30,7 +34,13 @@ export default function ImagesPage() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Generování se nezdařilo.");
-      const binary = atob(String(data.image).split(",")[1] || "");\n      const bytes = new Uint8Array(binary.length);\n      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);\n      const path = await savePrivateWorkFile(new Blob([bytes], { type: "image/png" }), "generated-image.png");\n      const url = await getPrivateWorkFileUrl(path);\n      setImagePath(path);\n      setImage(url);
+      const binary = atob(String(data.image).split(",")[1] || "");
+const bytes = new Uint8Array(binary.length);
+for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+const path = await savePrivateWorkFile(new Blob([bytes], { type: "image/png" }), "generated-image.png");
+const url = await getPrivateWorkFileUrl(path);
+setImagePath(path);
+setImage(url);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Obrázek se nepodařilo vytvořit.");
     } finally { setBusy(false); }

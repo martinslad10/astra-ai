@@ -63,14 +63,19 @@ export default function Home() {
         const { data: sessionData } = await client.auth.getSession();
         const user = sessionData.session?.user;
         if (!user || !active) return;
-        const { data: memoryRows, error: memoryError } = await client
-          .from("memory_notes").select("title,content")
-          .eq("user_id", user.id).order("updated_at", { ascending: false }).limit(10);
-        if (memoryError) throw memoryError;
-        if (active && memoryRows) {
-          setCloudMemoryNotes(memoryRows.filter((note): note is { title: string; content: string } =>
-            typeof note.title === "string" && typeof note.content === "string"
-          ));
+        try {
+          const { data: memoryRows, error: memoryError } = await client
+            .from("memory_notes").select("title,content")
+            .eq("user_id", user.id).order("updated_at", { ascending: false }).limit(10);
+          if (memoryError) throw memoryError;
+          if (active && memoryRows) {
+            setCloudMemoryNotes(memoryRows.filter((note): note is { title: string; content: string } =>
+              typeof note.title === "string" && typeof note.content === "string"
+            ));
+          }
+        } catch (memoryLoadError) {
+          const detail = memoryLoadError instanceof Error ? memoryLoadError.message : "Neznámá chyba.";
+          if (active) setCloudSyncNotice("Cloudovou paměť se nepodařilo načíst: " + detail + " Lokální paměť zůstává dostupná.");
         }
         const { data: rows, error: conversationError } = await client
           .from("conversations").select("id,title,updated_at")
@@ -89,8 +94,9 @@ export default function Home() {
           ));
           setCloudSyncNotice("Historie obnovena z cloudu.");
         }
-      } catch {
-        if (active) setCloudSyncNotice("Cloudovou historii se nepodařilo načíst. Lokální historie zůstává dostupná.");
+      } catch (historyLoadError) {
+        const detail = historyLoadError instanceof Error ? historyLoadError.message : "Neznámá chyba.";
+        if (active) setCloudSyncNotice("Cloudovou historii se nepodařilo načíst: " + detail + " Lokální historie zůstává dostupná.");
       }
     }
     void restoreHistory();

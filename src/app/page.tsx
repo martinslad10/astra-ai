@@ -299,6 +299,36 @@ export default function Home() {
     setLiveVoiceStatus("");
   }
 
+  async function persistLiveVoiceTranscript(role: "user" | "assistant", content: string) {
+    const client = getSupabaseBrowserClient();
+    if (!client || !content.trim()) return;
+    try {
+      const { data: sessionData, error: sessionError } = await client.auth.getSession();
+      if (sessionError) throw sessionError;
+      const user = sessionData.session?.user;
+      if (!user) return;
+      let conversationId = cloudConversationId;
+      if (!conversationId) {
+        const { data: created, error: createError } = await client.from("conversations")
+          .insert({ user_id: user.id, title: content.slice(0, 80) || "Hlasová konverzace" })
+          .select("id").single();
+        if (createError) throw createError;
+        conversationId = created.id;
+        setCloudConversationId(conversationId);
+      }
+      const { error } = await client.from("messages").insert({
+        conversation_id: conversationId, user_id: user.id, role, content,
+      });
+      if (error) throw error;
+      await client.from("conversations").update({ updated_at: new Date().toISOString() })
+        .eq("id", conversationId).eq("user_id", user.id);
+      setCloudSyncNotice("Hlasový přepis uložen do historie účtu.");
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : "Neznámá chyba.";
+      setCloudSyncNotice("Hlasový přepis zůstal v zařízení, ale cloudové uložení selhalo: " + detail);
+    }
+  }
+
   async function startLiveVoice() {
     if (liveVoiceActive || liveVoiceConnecting) {
       await stopLiveVoice();
@@ -374,8 +404,10 @@ export default function Home() {
           const payload = JSON.parse(event.data) as { type?: string; transcript?: string; item?: { content?: { transcript?: string }[] }; delta?: string };
           if (payload.type === "conversation.item.input_audio_transcription.completed" && payload.transcript) {
             setMessages(current => [...current, { role: "user", content: payload.transcript! }]);
+            void persistLiveVoiceTranscript("user", payload.transcript);
           } else if (payload.type === "response.output_audio_transcript.done" && payload.transcript) {
             setMessages(current => [...current, { role: "assistant", content: payload.transcript! }]);
+            void persistLiveVoiceTranscript("assistant", payload.transcript);
           }
         } catch { /* Ignore non-JSON Realtime events. */ }
       };

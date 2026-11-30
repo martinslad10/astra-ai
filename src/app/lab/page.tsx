@@ -1,6 +1,7 @@
 'use client';
 
 import { FormEvent, useRef, useState } from "react";
+import { useWorkAutosave } from "../../lib/use-work-autosave";
 import Link from "next/link";
 import { ArrowLeft, BrainCircuit, FlaskConical, Lightbulb, Microscope, Code2, BriefcaseBusiness, Download, LoaderCircle, Sparkles, Send, Mic, Volume2, Square } from "lucide-react";
 
@@ -30,6 +31,13 @@ export default function LabPage() {
   const [voiceMode, setVoiceMode] = useState(false);
   const [recording, setRecording] = useState(false);
   const recorderRef = useRef<MediaRecorder | null>(null);
+  useWorkAutosave("lab", { mode, task, turns, result }, snapshot => {
+    const saved = snapshot as { mode?: Mode; task?: string; turns?: Turn[]; result?: Result | null };
+    if (saved.mode) setMode(saved.mode);
+    if (typeof saved.task === "string") setTask(saved.task);
+    if (Array.isArray(saved.turns)) setTurns(saved.turns);
+    if (saved.result && typeof saved.result === "object") setResult(saved.result);
+  });
 
   async function run(event: FormEvent) {
     event.preventDefault();

@@ -1,6 +1,7 @@
 'use client';
 
 import { ChangeEvent, FormEvent, useRef, useState } from "react";
+import { useWorkAutosave } from "../../lib/use-work-autosave";
 import Link from "next/link";
 import { ArrowLeft, Download, FileText, LoaderCircle, Sparkles, Upload } from "lucide-react";
 
@@ -14,6 +15,13 @@ export default function DocumentsPage() {
   const [busy, setBusy] = useState(false);
   const [downloadUrl, setDownloadUrl] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
+  useWorkAutosave("documents", { mode, instructions, title, result }, snapshot => {
+    const saved = snapshot as { mode?: "create" | "edit"; instructions?: string; title?: string; result?: string };
+    if (saved.mode) setMode(saved.mode);
+    if (typeof saved.instructions === "string") setInstructions(saved.instructions);
+    if (typeof saved.title === "string") setTitle(saved.title);
+    if (typeof saved.result === "string") setResult(saved.result);
+  });
 
   function chooseFile(event: ChangeEvent<HTMLInputElement>) {
     const next = event.target.files?.[0] ?? null;
